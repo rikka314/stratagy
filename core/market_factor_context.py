@@ -7,7 +7,7 @@ factor calculation code.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import MappingProxyType
 from typing import Mapping
@@ -60,7 +60,7 @@ class MarketFactorContext:
     volatility_frame: pd.DataFrame | None = None
     breadth_frame: pd.DataFrame | None = None
     sector_frame: pd.DataFrame | None = None
-    factor_availability: Mapping[str, str] = MappingProxyType({})
+    factor_availability: Mapping[str, str] = field(default_factory=dict)
     source_manifest_sha256: str | None = None
 
     def __post_init__(self) -> None:

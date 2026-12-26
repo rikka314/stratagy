@@ -1212,7 +1212,7 @@ def build_multi_stock_export_html(
 
     chips = [_t(language, tr("export.multiStockReport"), "Multi-stock export report"), _t(language, tr("layout.site_sync"), "Site-structure synced"), _t(language, f"{total_stocks} 个标的", f"{total_stocks} symbols"), _t(language, tr("report.offlineHtml"), "Offline HTML")]
     if include_date:
-        chips.append(f"{_t(language, tr("meta.generatedTime"), 'Generated at')} {_fmt_generated_at(generated_at, language)}")
+        chips.append(f"{_t(language, tr('meta.generatedTime'), 'Generated at')} {_fmt_generated_at(generated_at, language)}")
 
     html_parts = [_build_head(title, theme, language)]
     html_parts.append(

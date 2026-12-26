@@ -5348,7 +5348,7 @@ def render_route_nav(current: str) -> None:
     links_html = "".join(
         (
             f"<a class='site-link {'active' if key == current else ''}' href='{href}' "
-            f"{'aria-current=\"page\"' if key == current else ''}>{label}</a>"
+            f"""{'aria-current="page"' if key == current else ''}>{label}</a>"""
         )
         for key, label, href in nav_items
     )

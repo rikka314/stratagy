@@ -69,7 +69,7 @@ def _render_stock_search_fragment(market: str, adjust: str, available_stocks: tu
                 row.symbol: row.label for row in matched_candidates.itertuples(index=False)
             }
         except Exception as exc:
-            st.warning(f"{tr("market.cn_stock") if market == 'A' else tr("market.us_stocks")}搜索索引加载失败：{exc}")
+            st.warning(f"{tr('market.cn_stock') if market == 'A' else tr('market.us_stocks')}搜索索引加载失败：{exc}")
 
         if not matched_candidates.empty:
             resolved_symbol = st.radio(

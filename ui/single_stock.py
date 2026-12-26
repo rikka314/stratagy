@@ -281,37 +281,37 @@ def _render_single_stock_snapshot_panel(
     elif latest_rsi <= rsi_lower:
         rsi_text = f"{latest_rsi:.1f} · 偏冷"
     else:
-        rsi_text = f"{latest_rsi:.1f} · {tr("sentiment.neutralBullish") if latest_rsi >= 50 else tr("sentiment.neutral_weak")}"
+        rsi_text = f"{latest_rsi:.1f} · {tr('sentiment.neutralBullish') if latest_rsi >= 50 else tr('sentiment.neutral_weak')}"
 
     if latest_hist is None:
         macd_text = "N/A"
     else:
-        macd_text = f"{latest_hist:+.2f} · {tr("metric.longMomentum") if latest_hist > 0 else tr("indicators.bearishMomentum") if latest_hist < 0 else tr("state.momentum.neutral")}"
+        macd_text = f"{latest_hist:+.2f} · {tr('metric.longMomentum') if latest_hist > 0 else tr('indicators.bearishMomentum') if latest_hist < 0 else tr('state.momentum.neutral')}"
 
     if latest_volume is None or rolling_volume in {None, 0}:
         volume_text = "N/A"
     else:
         volume_ratio = latest_volume / rolling_volume
-        volume_text = f"{volume_ratio:.2f}x · {tr("indicator.volume.amplification") if volume_ratio >= 1.15 else tr("indicator.volumePullback") if volume_ratio <= 0.85 else tr("status.volume_stable")}"
+        volume_text = f"{volume_ratio:.2f}x · {tr('indicator.volume.amplification') if volume_ratio >= 1.15 else tr('indicator.volumePullback') if volume_ratio <= 0.85 else tr('status.volume_stable')}"
 
     if latest_close is None or range_high in {None} or range_low in {None} or range_high <= range_low:
         range_text = "N/A"
     else:
         range_position = max(0.0, min(1.0, (latest_close - range_low) / (range_high - range_low)))
-        range_text = f"{range_position:.0%} · {tr("position.near_high") if range_position >= 0.67 else tr("range.mid") if range_position >= 0.33 else tr("range.nearLow")}"
+        range_text = f"{range_position:.0%} · {tr('position.near_high') if range_position >= 0.67 else tr('range.mid') if range_position >= 0.33 else tr('range.nearLow')}"
 
     returns_window = pd.to_numeric(df_indicators.get("close"), errors="coerce").pct_change().dropna().tail(60)
     if returns_window.empty:
         volatility_text = "N/A"
     else:
         annualized_vol = float(returns_window.std() * np.sqrt(252) * 100.0)
-        volatility_text = f"{annualized_vol:.1f}% · {tr("volatility.relatively_high") if annualized_vol >= 40 else tr("status.volatility_moderate") if annualized_vol >= 20 else tr("characteristic.low_volatility")}"
+        volatility_text = f"{annualized_vol:.1f}% · {tr('volatility.relatively_high') if annualized_vol >= 40 else tr('status.volatility_moderate') if annualized_vol >= 20 else tr('characteristic.low_volatility')}"
 
     if latest_close in {None, 0} or ema_fast_value is None or ema_slow_value is None:
         ema_text = "N/A"
     else:
         ema_spread_pct = ((ema_fast_value - ema_slow_value) / latest_close) * 100.0
-        ema_text = f"{ema_spread_pct:+.2f}% · {tr("indicator.fast_above") if ema_spread_pct > 0 else tr("indicators.fastLineBelow") if ema_spread_pct < 0 else tr("chart.dualLineConvergence")}"
+        ema_text = f"{ema_spread_pct:+.2f}% · {tr('indicator.fast_above') if ema_spread_pct > 0 else tr('indicators.fastLineBelow') if ema_spread_pct < 0 else tr('chart.dualLineConvergence')}"
 
     snapshot_markup = "".join(
         f"<div class='board-micro-item'><span>{html.escape(label)}</span><strong>{html.escape(value)}</strong></div>"
