@@ -203,18 +203,30 @@ def _asgi_request(path, method="GET"):
     """Exercise actual ASGI routing/serialization without a network or httpx."""
     from api.main import app
 
-    async def receive():
-        return {"type": "http.request", "body": b"", "more_body": False}
-
+    # Deliver the request once. Starlette can listen for disconnects while
+    # FileResponse streams the SPA. A second immediate request starves that task.
+    requested = False
+    finished = asyncio.Event()
     events = []
+
+    async def receive():
+        nonlocal requested
+        if not requested:
+            requested = True
+            return {"type": "http.request", "body": b"", "more_body": False}
+        await finished.wait()
+        return {"type": "http.disconnect"}
 
     async def send(event):
         events.append(event)
+        if event["type"] == "http.response.body" and not event.get("more_body"):
+            finished.set()
 
     scope = dict(type="http", asgi={"version": "3.0"}, http_version="1.1", scheme="http",
                  path=path, raw_path=path.encode(), query_string=b"", root_path="",
                  headers=[], method=method, client=("127.0.0.1", 19001), server=("localhost", 80))
-    asyncio.run(app(scope, receive, send))
+    asyncio.run(asyncio.wait_for(app(scope, receive, send), timeout=30))
+    assert finished.is_set()
     assert events[0]["type"] == "http.response.start"
     return events[0]["status"], b"".join(e.get("body", b"") for e in events[1:])
 
