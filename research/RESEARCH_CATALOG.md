@@ -13,7 +13,7 @@ This is a conclusion-first map of the chronological research lines. The machine-
 | `baseline_sm_fsm_full_market` | US/CN_A full-market SM/FSM-era baseline | `baseline_frozen` | Reproducible comparison established; ranking is not stable full-market outperformance. |
 | `transformer_state_feasibility` | US state retrieval and Transformer feasibility | `stopped` | Engineering chain passed, but query utility failed; Transformer training stopped. |
 | `adaptive_dynamic_experts` | US/CN_A adaptive and dynamic expert systems | `not_admitted` | W11 reached US 1/4 and CN_A 2/4 non-inferior windows; product admission blocked. |
-| `cn_a_composite_only` | CN_A market-native Composite | `passed_research_gate` | Sharpe 0.5972 and fold consistency 76.7% beat SM/FSM under the frozen CN_A comparison. |
+| `cn_a_composite_only` | CN_A market-native Composite | `not_admitted` | Attribution withdrawn. Fixed half exposure reproduced the full archive. See [corrected study](../docs/yince-audit.md). |
 | `cn_a_composite_advisory` | CN_A Composite advisory overlay | `framework_complete_pending_real_data_gate` | Contract and tests complete; no empirical advisory pass is recorded. |
 | `ml_enhancement` | ML search and filtering | `completed` | ML remains an optional research branch, not a universal upgrade. |
 | `news_fusion` | Leakage-safe news fusion | `completed` | Fallback and ablation contracts are validated; no zero-coverage diagnostic is performance evidence. |

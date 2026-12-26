@@ -1947,7 +1947,7 @@ def _compute_forward_returns(df: pd.DataFrame, horizon: int = 20) -> pd.Series:
     if "close" not in df.columns:
         raise ValueError("DataFrame 必须包含 close 列")
     close = pd.to_numeric(df["close"], errors="coerce")
-    return close.pct_change(periods=horizon).shift(-horizon)
+    return close.pct_change(periods=horizon, fill_method=None).shift(-horizon)
 
 
 def run_composite_pipeline(
@@ -1968,6 +1968,20 @@ def run_composite_pipeline(
         if market_value in {"A", "CN"}:
             market_value = "CN_A"
         market = normalize_market(market_value)
+
+        # 先检查训练段内可观测的标签，避免短窗口的预热缺失掩盖样本不足。
+        if market == "CN_A":
+            train_returns = _compute_forward_returns(df_raw.iloc[:split_idx], horizon=20)
+            # 后续按日期合并因子会重建行索引，标签也按原始行位置对齐。
+            train_returns = train_returns.reset_index(drop=True)
+            observed = np.isfinite(train_returns)
+            available = int(observed.sum())
+            if available < 50:
+                return PipelineRunResult(
+                    artifact=None,
+                    status="failed",
+                    error_message=f"训练样本不足（需要 >= 50，实际 {available}）",
+                )
 
         # Step 1: 计算技术因子
         df_with_indicators = add_indicators(df_raw.copy(), **_indicator_kwargs_from_snapshot(params_snapshot))
@@ -2002,7 +2016,7 @@ def run_composite_pipeline(
         if market == "CN_A":
             from core.cn_a_market_factors import compute_cn_a_market_factors
             from core.market_factor_context import build_market_factor_context
-            from core.composite_cn_a import fit_cn_composite_weights, build_cn_composite_decisions, CNCompositeWeights
+            from core.composite_cn_a import fit_cn_composite_model, build_cn_composite_decisions
             from core.composite_advisory_cn_a import decide_frame as cn_decide_frame
 
             # CN_A 需要 benchmark，使用当前股票作为 benchmark
@@ -2034,16 +2048,19 @@ def run_composite_pipeline(
 
         # Step 4: 生成决策
         if market == "CN_A":
-            train_factors = factor_df.iloc[:split_idx].copy()
-            train_returns = _compute_forward_returns(df_raw.iloc[:split_idx], horizon=20)
-            train_factors = train_factors.loc[train_returns.notna()]
-            train_returns = train_returns.loc[train_returns.notna()]
-
-            if len(train_factors) < 50:
-                return PipelineRunResult(artifact=None, status="failed", error_message=f"训练样本不足（需要 >= 50，实际 {len(train_factors)}）")
-
-            weights_dict = fit_cn_composite_weights(train_factors, train_returns, factor_cols=factor_cols, method="ridge", alpha=1.0, max_abs_weight=2.0)
-            weights = CNCompositeWeights(factors=weights_dict, interaction_terms=None, fit_method="ridge", train_folds=["train"], market="CN_A", position_policy="long_only", version="ui_phase1_v1")
+            train_factors = factor_df.iloc[:split_idx].loc[observed].copy()
+            train_returns = train_returns.loc[observed]
+            # 决策必须复用训练所得的截距、分数区间和分位点，斜率字典仅供展示。
+            weights = fit_cn_composite_model(
+                train_factors,
+                train_returns,
+                factor_cols=factor_cols,
+                method="ridge",
+                alpha=1.0,
+                max_abs_weight=2.0,
+                train_folds=["train"],
+            )
+            weights_dict = dict(weights.factors)
             decisions = build_cn_composite_decisions(factor_df, weights, risk_budget=request.composite_risk_budget, position_method=request.composite_position_method)
 
             decision_df = pd.DataFrame([{"date": d.date, "composite_score": d.composite_score, "composite_base_position": d.composite_base_position, "final_position": d.final_position} for d in decisions])

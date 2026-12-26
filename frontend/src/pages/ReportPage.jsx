@@ -79,6 +79,7 @@ export function ReportPage() {
   const submitSearch = (event) => { event.preventDefault(); setQuery(draft.trim()) }
 
   return <main id="main" className="page reader-page report-reader">
+    <a className="lab-link" href={`/strategy/research-lab?lang=${language}&tab=audit`}>{zh ? '归档勘误 · A 股 Composite 旧版收益可由固定半仓完全复现，模型增益结论已撤回。查看复核 →' : 'Correction · Fixed half exposure reproduced the archived CN_A returns. The attribution is withdrawn. Review →'}</a>
     {report.status === 'loading' && <Status state="loading">{zh ? '正在读取报告' : 'Loading report'}</Status>}
     {report.status === 'error' && <Status state="error" onRetry={report.run}>{report.error?.message}</Status>}
     {report.status === 'success' && <>

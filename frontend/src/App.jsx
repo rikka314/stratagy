@@ -7,6 +7,7 @@ import { RouteSlide } from './components/RouteSlide'
 const HomePage = lazy(() => import('./pages/HomePage').then((m) => ({ default: m.HomePage })))
 const SingleStockPage = lazy(() => import('./pages/SingleStockPage').then((m) => ({ default: m.SingleStockPage })))
 const MultiStockPage = lazy(() => import('./pages/MultiStockPage').then((m) => ({ default: m.MultiStockPage })))
+const LabPage = lazy(() => import('./pages/LabPage'))
 const ResearchPage = lazy(() => import('./pages/ResearchPage').then((m) => ({ default: m.ResearchPage })))
 const ReportPage = lazy(() => import('./pages/ReportPage').then((m) => ({ default: m.ReportPage })))
 const MonitorPage = lazy(() => import('./pages/MonitorPage').then((m) => ({ default: m.MonitorPage })))
@@ -19,6 +20,7 @@ export default function App() {
       <Route path="/" element={<HomePage />} />
       <Route path="/stock-analysis" element={<SingleStockPage />} />
       <Route path="/stocks-analysis" element={<MultiStockPage />} />
+      <Route path="/research-lab" element={<LabPage />} />
       <Route path="/model-evaluation" element={<ResearchPage />} />
       <Route path="/final-report" element={<ReportPage />} />
       <Route path="/experiment-monitor" element={<MonitorPage />} />

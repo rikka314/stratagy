@@ -68,7 +68,7 @@ def _resolve_component_count(feature_df: pd.DataFrame, n_components: int) -> int
     return max(1, min(requested, max_components))
 
 
-def fit_fa(df_train: pd.DataFrame, n_components: int = 3) -> FAModel:
+def fit_fa(df_train: pd.DataFrame, n_components: int = 3, *, tol: float = 0.01) -> FAModel:
     """
     在训练集上拟合 FA 模型。
 
@@ -82,7 +82,7 @@ def fit_fa(df_train: pd.DataFrame, n_components: int = 3) -> FAModel:
     scaler = StandardScaler()
     scaled_features = scaler.fit_transform(feature_df)
 
-    fa = FactorAnalysis(n_components=effective_components, random_state=42)
+    fa = FactorAnalysis(n_components=effective_components, random_state=42, tol=tol)
     latent_scores = fa.fit_transform(scaled_features)
 
     # 用训练集上的等权“正向因子均值”统一潜在因子的方向，避免 FSM 分数语义翻转。

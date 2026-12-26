@@ -230,6 +230,7 @@ run_strategy_pipeline(
   - 出错时允许降级回最近成功的上游 stage
 - `regime` 路径：单步生成 regime stage，并复用 `StageResult / StrategyArtifact / cache`
 - `composite` 路径：按 `market` 选择 CN_A 自训练权重或 US 因子 / 专家池，并生成单步 Composite artifact；不需要 `search_base`
+  - CN_A 只用训练段内起止价格有效的 20 日收益标签。按 `split_idx` 截断后拟合 `fit_cn_composite_model()`，将完整模型传给 `build_cn_composite_decisions()`。展示的斜率字典缺少截距及训练期校准信息，不能单独重放决策。
 
 生成成功后，`pipeline_lineage` 会保留所有成功阶段；最终 artifact 只提交最新成功阶段。
 

@@ -299,6 +299,12 @@ def portfolio_optimize(request: PortfolioOptimizeRequest) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.get(f"{API_PREFIX}/research/lab")
+def research_lab():
+    from .lab import publication
+    return publication()
+
+
 @app.get(f"{API_PREFIX}/research/catalog")
 def catalog(query: str = "") -> dict[str, Any]:
     return research_catalog(query)

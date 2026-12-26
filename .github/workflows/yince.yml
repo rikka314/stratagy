@@ -1,0 +1,114 @@
+name: YINCE offline reproducibility
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - stack: py311
+            python: '3.11'
+            numpy: '2.3.3'
+            pandas: '2.3.2'
+          - stack: py313
+            python: '3.13'
+            numpy: '2.4.6'
+            pandas: '2.3.3'
+    env:
+      PYTHONUTF8: '1'
+      PYTHONHASHSEED: '42'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      YINCE_TEST_DIST: ${{ github.workspace }}/frontend/dist
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install project and test dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt \
+            'numpy==${{ matrix.numpy }}' 'pandas==${{ matrix.pandas }}'
+          npm --prefix frontend ci --registry=https://registry.npmjs.org --replace-registry-host=always
+      - name: Build the React application
+        run: npm --prefix frontend run build
+      - name: Check SDK, mutations, simulations, agents, API and built assets
+        run: |
+          python -m pytest -q tests/test_yince_*.py \
+            tests/test_composite_cn_a.py tests/test_cn_a_factor_panel.py \
+            tests/test_composite_advisory_cn_a.py tests/test_web_api_service.py \
+            tests/test_api_research_presentation.py
+      - name: Run and verify an isolated synthetic experiment
+        run: |
+          python -m yince benchmark --preset quick --output "$RUNNER_TEMP/research"
+          python -m yince verify "$RUNNER_TEMP/research/quick/summary.json"
+      - name: Retain only the synthetic summary for comparison
+        uses: actions/upload-artifact@v4
+        with:
+          name: quick-${{ matrix.stack }}
+          path: ${{ runner.temp }}/research/quick/summary.json
+          if-no-files-found: error
+          retention-days: 3
+
+  compare:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: quick-*
+          path: summaries
+      - name: Compare the two dependency stacks
+        shell: python
+        run: |
+          import json
+          from math import isclose
+          from pathlib import Path
+
+          def compare(a, b, path):
+              if isinstance(a, dict):
+                  assert a.keys() == b.keys(), path
+                  for key in a:
+                      compare(a[key], b[key], f"{path}/{key}")
+              elif isinstance(a, list):
+                  assert len(a) == len(b), path
+                  for i, (x, y) in enumerate(zip(a, b)):
+                      compare(x, y, f"{path}/{i}")
+              elif isinstance(a, float):
+                  assert isclose(a, b, rel_tol=0, abs_tol=1e-9), (path, a, b)
+              else:
+                  assert a == b, (path, a, b)
+
+          def read(stack):
+              p = Path("summaries") / f"quick-{stack}" / "summary.json"
+              obj = json.loads(p.read_text(encoding="utf8"))
+              assert obj["source"] == "synthetic"
+              print(stack, obj["packages"])
+              market, = obj["markets"]
+              # CSV text formatting of floats can vary by library version.
+              # Validate content through the entire dated wealth paths instead.
+              market.pop("source_hashes")
+              return dict(protocol=obj["protocol"], market=market)
+
+          compare(read("py311"), read("py313"), "quick")
+          print("Matched calendar, eligibility, diagnostics, model metrics and daily curves.")

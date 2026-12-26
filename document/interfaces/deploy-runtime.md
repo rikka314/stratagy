@@ -1,6 +1,6 @@
 # Deploy And Runtime Interfaces
 
-> 最近更新：2026-09-15
+> 最近更新：2026-12-27
 > 适用范围：`run.bat`、`run.sh`、`scripts/setup.bat`、`scripts/start.bat`、`deploy/*`、`.streamlit/config.toml`。
 
 ## 当前运行时契约
@@ -41,6 +41,12 @@ Windows 使用 `run.bat`，macOS/Linux 使用 `./run.sh`。默认流程：
 `deploy/sync.bat` 上传 `api/*.py`、`core/*.py`、`frontend/dist/`、`research/`、`model-test/model_test/`、`model-test/configs/`、`data/macro/`、requirements、部署配置和可用的数据/报告资源。`app.py` 与 `ui/*.py` 也继续上传，供旧入口回滚。上传后按 requirements 指纹安装依赖，再通过 `fix_config.sh` 写入并启动 Uvicorn systemd 服务，最后检查 `/strategy/api/health`。
 
 `deploy/upload_and_deploy.bat` 上传相同运行集合，并执行 `deploy/deploy.sh` 完成首次 bootstrap。两个脚本都支持 `--dry-run`，且要求本地已经存在 API 入口和前端构建产物。
+
+## 发布 YINCE 实验室
+
+- 公共入口 [研究实验室](https://www.gfm156.com/strategy/research-lab?lang=zh) 与旧站使用相同的 SPA 和 API。发布前运行 `python -m api.lab` 生成 `output/yince-published.json`，复核时间、字段、计数和统计结果。导出要求完整研究，移除模拟仓位明细。只上传这份经过审核的快照。
+- 两个上传脚本如发现该文件，会先上传临时文件再改名为 `model-test/outputs/yince/published.json`。未提供时保留线上快照。不要上传整个本地实验目录、模拟账本、试用反馈或模型权重。保留原站依赖的研究文件和模型时间戳。
+- `GET /strategy/api/research/lab` 优先读取已发布快照。无快照时才按本机六个分区汇总。生产不运行本机每日任务，前向数据截至快照标注的时间。更换快照无需重启 Python。发布代码时先备份受影响文件，保留旧静态资源，校验健康、前端哈希、报告、研究目录和实验室路由。
 
 ## systemd
 

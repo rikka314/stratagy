@@ -27,6 +27,10 @@ class CNCompositeWeights:
     market: Literal["CN_A"]
     position_policy: Literal["long_only"]
     version: str
+    intercept: float = 0.0
+    # Bounds are fitted on train scores and travel with the model.
+    score_bounds: tuple[float, float] = (0.0, 1.0)
+    quantile_thresholds: tuple[float, ...] | None = None
 
     def compute_score(self, factor_df: pd.DataFrame) -> pd.Series:
         """计算 composite score，不修改输入。
@@ -41,7 +45,7 @@ class CNCompositeWeights:
             return pd.Series(dtype=float, index=factor_df.index)
 
         # Main effects
-        score = pd.Series(0.0, index=factor_df.index)
+        score = pd.Series(self.intercept, index=factor_df.index)
         for factor, weight in self.factors.items():
             if factor in factor_df.columns:
                 score = score + weight * factor_df[factor].fillna(0.0)
@@ -81,6 +85,7 @@ def map_score_to_long_only_position(
     risk_budget: float = 1.0,
     method: Literal["linear_clip", "tanh_smooth", "quantile_5bin"] = "linear_clip",
     quantile_thresholds: tuple[float, ...] | None = None,
+    score_bounds: tuple[float, float] = (0.0, 1.0),
 ) -> pd.Series:
     """将 composite score 映射到 long-only position [0, risk_budget]。
 
@@ -88,7 +93,8 @@ def map_score_to_long_only_position(
         score: Composite scores
         risk_budget: Maximum position size
         method: Mapping method
-        quantile_thresholds: Quantile thresholds for binning (method=quantile_5bin)
+        quantile_thresholds: Four training-set quantiles in raw score units.
+        score_bounds: Fixed bounds or training-only calibration.
 
     Returns:
         Series of positions in [0, risk_budget]
@@ -96,15 +102,13 @@ def map_score_to_long_only_position(
     if score.empty:
         return pd.Series(dtype=float, index=score.index)
 
+    if not 0 <= risk_budget <= 1:
+        raise ValueError("risk_budget must be in [0, 1]")
     if method == "linear_clip":
-        # Normalize score to [0, 1] range, then scale to [0, risk_budget]
-        score_min = score.min()
-        score_max = score.max()
-        if score_max > score_min:
-            normalized = (score - score_min) / (score_max - score_min)
-        else:
-            normalized = pd.Series(0.5, index=score.index)
-        position = normalized * risk_budget
+        lower, upper = score_bounds
+        if not np.isfinite(score_bounds).all() or lower >= upper:
+            raise ValueError("Non-increasing training score bounds")
+        position = ((score - lower) / (upper - lower)) * risk_budget
 
     elif method == "tanh_smooth":
         # Use tanh for smooth mapping: tanh(score/2) maps to [-1, 1], shift to [0, 1]
@@ -116,9 +120,12 @@ def map_score_to_long_only_position(
         if quantile_thresholds is None:
             quantile_thresholds = (0.2, 0.4, 0.6, 0.8)
         bins = [0.0, 0.25, 0.5, 0.75, 1.0]
+        if (len(quantile_thresholds) != 4 or not np.isfinite(quantile_thresholds).all()
+                or np.any(np.diff(quantile_thresholds) <= 0)):
+            raise ValueError("Four strictly increasing finite thresholds required")
         position = pd.cut(
-            score.rank(pct=True),
-            bins=[0.0] + list(quantile_thresholds) + [1.0],
+            score,
+            bins=[-np.inf] + list(quantile_thresholds) + [np.inf],
             labels=bins,
             include_lowest=True,
         ).astype(float) * risk_budget
@@ -129,7 +136,7 @@ def map_score_to_long_only_position(
     return position.clip(0.0, risk_budget)
 
 
-def fit_cn_composite_weights(
+def fit_cn_composite_model(
     factor_panel: pd.DataFrame,
     target_returns: pd.Series,
     *,
@@ -138,7 +145,8 @@ def fit_cn_composite_weights(
     method: Literal["ridge", "lasso", "elastic_net"] = "ridge",
     alpha: float = 1.0,
     max_abs_weight: float = 2.0,
-) -> dict[str, float]:
+    train_folds: list[str] | None = None,
+) -> CNCompositeWeights:
     """在 CN_A train fold 上拟合 composite 权重。
 
     Args:
@@ -151,22 +159,25 @@ def fit_cn_composite_weights(
         max_abs_weight: Maximum absolute weight value
 
     Returns:
-        Dictionary of factor weights
+        Scoring model with raw-space slopes, intercept and training calibration.
     """
     from sklearn.linear_model import Ridge, Lasso, ElasticNet
     from sklearn.preprocessing import StandardScaler
 
+    if not np.isfinite(max_abs_weight) or max_abs_weight <= 0:
+        raise ValueError("max_abs_weight must be positive")
+    if not factor_panel.index.is_unique or not target_returns.index.is_unique:
+        raise ValueError("Ambiguous row alignment in training inputs")
     # Prepare features
     X = factor_panel[factor_cols].copy()
 
     # Add interaction terms
-    interaction_names = []
     if interaction_terms:
         for f1, f2 in interaction_terms:
-            if f1 in X.columns and f2 in X.columns:
-                interaction_name = f"{f1}_x_{f2}"
-                X[interaction_name] = X[f1] * X[f2]
-                interaction_names.append(interaction_name)
+            if f1 not in factor_cols or f2 not in factor_cols:
+                raise ValueError("Missing interaction input")
+            interaction_name = f"{f1}_x_{f2}"
+            X[interaction_name] = X[f1] * X[f2]
 
     # Fill missing and standardize
     X = X.fillna(0.0)
@@ -174,7 +185,9 @@ def fit_cn_composite_weights(
     X_scaled = scaler.fit_transform(X)
 
     # Align target
-    y = target_returns.reindex(X.index).fillna(0.0)
+    y = target_returns.reindex(X.index)
+    if not np.isfinite(y).all():
+        raise ValueError("Training requires fully observed forward labels")
 
     # Fit model
     if method == "ridge":
@@ -188,14 +201,42 @@ def fit_cn_composite_weights(
 
     model.fit(X_scaled, y)
 
-    # Extract weights and clip
-    weights = {}
-    for i, col in enumerate(X.columns):
-        weight = float(model.coef_[i])
-        weight = np.clip(weight, -max_abs_weight, max_abs_weight)
-        weights[col] = weight
+    # Return to the input units before applying the caller's weight constraint.
+    # Re-center at the training mean so prediction never refits on test features.
+    slopes = np.clip(model.coef_ / scaler.scale_, -max_abs_weight, max_abs_weight)
+    intercept = float(model.intercept_ - scaler.mean_ @ slopes)
+    fitted = X.to_numpy() @ slopes + intercept
+    low, high = np.quantile(fitted, [0.05, 0.95])
+    if high - low <= 1e-12:
+        raise ValueError("No dispersion in training scores, cannot calibrate")
+    weights = dict(zip(X.columns, map(float, slopes)))
+    return CNCompositeWeights(
+        factors={k: v for k, v in weights.items() if k in factor_cols},
+        interaction_terms={k: v for k, v in weights.items() if k not in factor_cols} or None,
+        fit_method=method, train_folds=list(train_folds or []),
+        market="CN_A", position_policy="long_only", version="train_bounds_v2",
+        intercept=intercept, score_bounds=(float(low), float(high)),
+        quantile_thresholds=tuple(map(float, np.quantile(fitted, [0.2, 0.4, 0.6, 0.8]))),
+    )
 
-    return weights
+
+def fit_cn_composite_weights(
+    factor_panel: pd.DataFrame,
+    target_returns: pd.Series,
+    *,
+    factor_cols: list[str],
+    interaction_terms: list[tuple[str, str]] | None = None,
+    method: Literal["ridge", "lasso", "elastic_net"] = "ridge",
+    alpha: float = 1.0,
+    max_abs_weight: float = 2.0,
+) -> dict[str, float]:
+    """Legacy slope-only view. Use fit_cn_composite_model for decision replay."""
+    model = fit_cn_composite_model(
+        factor_panel, target_returns, factor_cols=factor_cols,
+        interaction_terms=interaction_terms, method=method, alpha=alpha,
+        max_abs_weight=max_abs_weight,
+    )
+    return {**model.factors, **(model.interaction_terms or {})}
 
 
 def build_cn_composite_decisions(
@@ -219,24 +260,24 @@ def build_cn_composite_decisions(
     if factor_panel.empty:
         return []
 
-    # Compute all scores before mapping.  Mapping one score at a time makes
-    # linear_clip see score_min == score_max and collapses every row to 50%.
     scores = weights.compute_score(factor_panel)
     positions = map_score_to_long_only_position(
         scores,
         risk_budget=risk_budget,
         method=position_method,
+        score_bounds=weights.score_bounds,
+        quantile_thresholds=weights.quantile_thresholds,
     )
     decisions = []
 
-    for idx, row in factor_panel.iterrows():
-        score = scores.loc[idx]
-        position = positions.loc[idx]
+    for i, (_, row) in enumerate(factor_panel.iterrows()):
+        score = scores.iloc[i]
+        position = positions.iloc[i]
 
         # Check fallback
         fallback_used = False
         fallback_reason = None
-        if pd.isna(score):
+        if not np.isfinite(score):
             fallback_used = True
             fallback_reason = "score_missing"
             position = 0.0

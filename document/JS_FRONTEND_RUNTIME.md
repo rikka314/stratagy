@@ -10,6 +10,8 @@
 
 Windows 运行 `run.bat`，macOS/Linux 运行 `./run.sh`。浏览器入口为 `http://localhost:8501/strategy/`，API 健康检查为 `http://localhost:8501/strategy/api/health`。
 
+研究验证入口为 `http://localhost:8501/strategy/research-lab?lang=zh`。新工作区可先运行 `python -m yince benchmark --preset quick` 生成合成样例。完整历史结果另需冻结快照，常规前端构建不会生成或发布这些数据。
+
 只安装依赖并构建前端：
 
 ```bat

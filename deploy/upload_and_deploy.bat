@@ -76,6 +76,12 @@ if exist "%PROJECT_DIR%\model-test\configs" (
     call :run scp -r "%PROJECT_DIR%\model-test\configs" %SERVER%:%REMOTE_DIR%/model-test/ || exit /b 1
 )
 
+if exist "%PROJECT_DIR%\output\yince-published.json" (
+    call :run ssh %SERVER% "mkdir -p %REMOTE_DIR%/model-test/outputs/yince" || exit /b 1
+    call :run scp "%PROJECT_DIR%\output\yince-published.json" %SERVER%:%REMOTE_DIR%/model-test/outputs/yince/published.tmp || exit /b 1
+    call :run ssh %SERVER% "mv %REMOTE_DIR%/model-test/outputs/yince/published.tmp %REMOTE_DIR%/model-test/outputs/yince/published.json" || exit /b 1
+)
+
 if exist "%PROJECT_DIR%\model-test\outputs" (
     call :sync_model_outputs || exit /b 1
 )
@@ -92,7 +98,7 @@ exit /b 0
 
 :sync_model_outputs
 for /D %%D in ("%PROJECT_DIR%\model-test\outputs\*") do (
-    if exist "%%~fD\report.json" (
+    if /I not "%%~nxD"=="yince" if exist "%%~fD\report.json" (
         call :run scp -r "%%~fD" %SERVER%:%REMOTE_DIR%/model-test/outputs/ || exit /b 1
     )
 )

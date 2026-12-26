@@ -15,7 +15,7 @@
 
 ## JavaScript 前端（当前默认入口）
 
-`frontend/src/` 通过 React Router 保留五个公开页面路径；`api/main.py` 服务 SPA 和 `/strategy/api`。运行与迁移验收见 `document/JS_FRONTEND_RUNTIME.md`、`document/javascript-migration.md`。以下 Streamlit 页面布局、内容与操作顺序继续约束新界面；仅 DOM 和框架机制不同，不能将迁移视为重新设计页面的授权。
+`frontend/src/` 通过 React Router 保留原五个公开页面路径，并增加研究实验室；`api/main.py` 服务 SPA 和 `/strategy/api`。运行与迁移验收见 `document/JS_FRONTEND_RUNTIME.md`、`document/javascript-migration.md`。以下 Streamlit 页面布局、内容与操作顺序继续约束新界面；仅 DOM 和框架机制不同，不能将迁移视为重新设计页面的授权。
 
 - 页面与交互使用 JavaScript，行情、回测、优化与研究计算仍在 Python。
 - 单股任务通过 `/analysis/single/jobs` 创建并轮询；请求参数与结果绑定，过期异步响应不得覆盖新选择。
@@ -26,6 +26,11 @@
 - 新视觉以 `FRONTEND_STYLE_STANDARD.md` 顶部的 2026-09-13 迁移覆盖说明为准。
 - 单股入口独立于分析页；进入后默认基础信息，策略区保留左模型控制台/右当前策略或对比结果。`POST /datasets/{id}/analysis` 用当前参数生成 Python 指标与日/周/月图表数据；`POST /datasets/{id}/slice` 从基础数据集生成不可变的区间版本，图表和策略使用同一版本。
 - 多股保留独立股票池入口、基础信息五类图表和组合控制台；因子比较调用 `/analysis/portfolio/factors` 复用原 Python helper。动态市场快照调用 `/market-context`。
+
+### 验证实验室
+
+- React 路径 `/strategy/research-lab`，支持 `lang=zh|en`。由 `GET /strategy/api/research/lab` 读取 `api/lab.py` 投影的固定摘要。接口不接受文件名或运行参数，缺失的研究分区返回 `null`，统计复核按主实验指纹匹配。生产优先读取带时间戳的固定快照，详见[部署约定](deploy-runtime.md)。
+- 本地完整结果可用 `node frontend/build-trial.mjs` 生成单文件试用页面。页面使用内嵌快照，反馈仅由试用者手动下载。见[离线试用](../../docs/yince-trial.md)。
 
 ## 兼容路由壳层：`app.py`
 

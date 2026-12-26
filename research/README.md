@@ -17,7 +17,7 @@ This directory is the canonical index for the project's frozen research. It is a
 | [`00_baseline_sm_fsm`](00_baseline_sm_fsm/README.md) | Do SM/FSM-era strategies hold up across a full market universe? | `baseline_frozen` |
 | [`01_transformer_feasibility`](01_transformer_feasibility/README.md) | Does state similarity/retrieval improve expert utility enough to justify Transformer work? | `stopped` |
 | [`02_adaptive_systems`](02_adaptive_systems/README.md) | Can adaptive routing or a dynamic expert ensemble earn admission beyond frozen controls? | `not_admitted` |
-| [`03_composite_only_cn_a`](03_composite_only_cn_a/README.md) | Does a market-native CN_A Composite beat SM/FSM under one frozen comparison? | `passed_research_gate` |
+| [`03_composite_only_cn_a`](03_composite_only_cn_a/README.md) | Does a market-native CN_A Composite beat SM/FSM under one frozen comparison? | `not_admitted` (attribution withdrawn) |
 | [`04_composite_advisory_cn_a`](04_composite_advisory_cn_a/README.md) | Can multi-expert advisory safely improve or de-risk Composite? | `framework_complete_pending_real_data_gate` |
 | [`05_ml_enhancement`](05_ml_enhancement/README.md) | Can ML search and filtering improve parameter selection? | `completed` |
 | [`06_news_fusion`](06_news_fusion/README.md) | Can leakage-safe news sentiment be added without breaking fallback behavior? | `completed` |

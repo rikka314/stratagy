@@ -11,7 +11,7 @@ The factor research moved from US assumptions toward market-native CN_A context.
 - Factors: 10 technical factors plus 13 market-native factors with explicit lineage.
 - Horizon: 20 trading days.
 - Execution: 3 bps commission + 5 bps slippage; source-net returns, no recharge.
-- Comparison: `composite_only`, `sm`, and `fsm` on the same market, folds, horizon, and execution semantics.
+- Comparison: `composite_only`, `sm`, and `fsm` under the planned common execution protocol. Archived coverage differed.
 - Admission: Sharpe better than baseline, fold consistency at least 75%, at least one risk improvement, unified config, and traceable manifest.
 
 ## Research flow
@@ -32,22 +32,22 @@ The factor research moved from US assumptions toward market-native CN_A context.
 
 ## Result
 
-The corrected run produced Composite Sharpe `0.5972`, ahead of SM `0.5277` (+13.2%) and FSM `0.4984` (+19.8%). Mean maximum drawdown was `-54.81%` versus `-74.07%` for SM and `-64.50%` for FSM. Fold consistency was `76.7%`, meeting the `>=75%` threshold. Factor weights showed a stable mean-reversion pattern: positive RSI and negative MACD/BB-position contributions across folds.
+**Correction, 2026-12-27.** All 100,402 archived positions equaled 50%. Fixed half exposure exactly reproduces the daily net series. Only 15 symbol-windows matched the two controls. The archived 0.5972 is a diagnostic of fixed exposure. The attribution to the model and historical gate pass have been withdrawn.
+
+A separate paired replay calibrated only on training data, used a different date range and executed at the next observed open. Across 180 matched symbol-windows, mean Sharpe was 0.2962 for Composite and 0.3234 for fixed half. See the [reproduction and limitations](../../docs/yince-audit.md).
 
 ## Gate and current status
 
-Status: `passed_research_gate`. The result is CN_A-only, research-only, and not a production or cross-market claim.
+The current status is `not_admitted`. No model improvement has been established.
 
 ## Problems and future work
 
-- Only one frozen CN_A universe and four-fold comparison are covered.
-- Advisory was not part of this gate.
-- A future production review needs independent data-integrity review, UI fallback review, latency/rollback analysis, and shadow mode.
+The frozen pool and adjusted prices have selection and revision risks. The research replay does not enforce all exchange rules. No advisory layer has been admitted.
 
 ## Source files
 
-- Phase records: [`phase 1`](../../document/acceptance/cn_a_factor_composite_phase1.md), [`phase 2`](../../document/acceptance/cn_a_factor_composite_phase2.md), [`phase 3`](../../document/acceptance/cn_a_factor_composite_phase3.md), [`phase 4 fixed`](../../document/acceptance/cn_a_factor_composite_phase4_fixed.md), [`phase 6`](../../document/acceptance/cn_a_factor_composite_phase6.md)
-- Comparison report: [`cn_a_factor_composite_phase6.md`](../../document/acceptance/cn_a_factor_composite_phase6.md)
+- Phase records: [`phase 1`](plans/cn_a_factor_composite_phase1.md), [`phase 2`](plans/cn_a_factor_composite_phase2.md), [`phase 3`](plans/cn_a_factor_composite_phase3.md), [`phase 4 fixed`](plans/cn_a_factor_composite_phase4_fixed.md), [`phase 6`](plans/cn_a_factor_composite_phase6.md)
+- Comparison report: [`cn_a_factor_composite_phase6.md`](plans/cn_a_factor_composite_phase6.md)
 - Config: `model-test/configs/composite_cn_a.json`
 - Runners: `model-test/build_cn_a_factor_panel.py`, `run_cn_a_baseline.py`, `run_cn_a_composite.py`, `compare_cn_a_composite_v2.py`
 - Research modules retained at import paths: `core/cn_a_market_factors.py`, `core/market_factor_context.py`, `core/composite_cn_a.py`
@@ -55,4 +55,4 @@ Status: `passed_research_gate`. The result is CN_A-only, research-only, and not 
 
 ## Reproduction boundary
 
-Re-running the scripts creates a new run. It must preserve the real-forward-return target and the frozen CN_A cost/universe/fold contract; the old random-target diagnostic cannot be used as evidence.
+Run `python -m yince legacy` with the original snapshot and archive. The paired correction and attribution audit write to `model-test/outputs/yince/legacy/`. The historical folders remain untouched.

@@ -54,7 +54,7 @@ class PanelQuality:
     market_factor_mean_missing: float
 
     # PIT compliance
-    forward_looking_violations: int
+    forward_looking_violations: int | None
 
     # Data range
     date_min: str
@@ -250,13 +250,41 @@ def build_cn_a_factor_panel(
     # Combine all symbols
     panel = pd.concat(panel_parts, ignore_index=True)
 
-    # Remove warm-up period
+    # Warm-up is per symbol, counted in observed trading sessions.
     if warm_up_days > 0:
-        min_date = panel['date'].min() + pd.Timedelta(days=warm_up_days)
-        panel = panel[panel['date'] >= min_date].copy()
+        panel = panel[panel.groupby("symbol").cumcount() >= warm_up_days].copy()
 
     # Sort by date, symbol
     panel = panel.sort_values(['date', 'symbol']).reset_index(drop=True)
+
+    # Reconstruct both market context and features at a strict prefix. Never
+    # equate a missing audit (e.g. imported legacy panel) with zero violations.
+    check_dates = panel.date.drop_duplicates()
+    if len(check_dates) > 1:
+        cutoff = check_dates.iloc[(len(check_dates) - 1) // 2]
+        earlier = build_cn_a_market_context(
+            universe_frame=universe_frame[universe_frame.date <= cutoff],
+            benchmark_frame=None, data_dir=data_dir,
+        )
+        changed = checked = 0
+        features = config["factor_panel"]["technical_factors"] + config["factor_panel"]["market_factors"]
+        for symbol, frame in stock_data_dict.items():
+            rows = panel[(panel.symbol == symbol) & (panel.date <= cutoff)]
+            if rows.empty:
+                continue
+            short = factor_pipeline.compute_all_factors(
+                frame[frame.date <= cutoff].copy(), symbol,
+                market=market, market_context=earlier,
+            ).set_index("date").loc[rows.date]
+            for column in features:
+                if column not in rows or column not in short:
+                    continue
+                a = rows[column].to_numpy(dtype=float)
+                b = short[column].to_numpy(dtype=float)
+                checked += int(np.isfinite(a).sum())
+                changed += int((~np.isclose(a, b, rtol=0, atol=1e-9, equal_nan=True)).sum())
+        if checked:
+            panel.attrs["prefix_probe"] = {"changed": changed, "checked": checked, "end": str(cutoff)}
 
     return panel
 
@@ -322,8 +350,18 @@ def validate_panel_quality(
 
     market_mean_missing = np.mean(list(market_missing_rates.values())) if market_missing_rates else 0.0
 
-    # Check for forward-looking violations (placeholder - would need actual implementation)
-    forward_violations = 0
+    for column in technical_factors + market_factors:
+        meta = factor_metadata.get(column)
+        if column not in panel and (not meta or meta.missing_policy != "unavailable"):
+            quality_flags.append(f"{column}_missing_column")
+        if meta and (meta.shift_days < 0 or not meta.available_at_decision):
+            quality_flags.append(f"future_metadata_{column}")
+    probe = panel.attrs.get("prefix_probe", {})
+    forward_violations = probe.get("changed") if probe.get("checked", 0) else None
+    if forward_violations is None:
+        quality_flags.append("prefix_check_unavailable")
+    elif forward_violations > config["quality_gates"]["forward_looking_violations"]:
+        quality_flags.append(f"future_changed_cells_{forward_violations}")
 
     # Date range
     date_min = panel['date'].min().strftime('%Y-%m-%d')
@@ -331,7 +369,7 @@ def validate_panel_quality(
 
     # Determine status
     if quality_flags:
-        if any('duplicate' in flag or 'coverage' in flag for flag in quality_flags):
+        if any('duplicate' in flag or 'coverage' in flag or flag.startswith("future_") for flag in quality_flags):
             status = 'failed'
         else:
             status = 'pending'
@@ -422,7 +460,7 @@ def generate_quality_report_md(
         "",
         "## PIT Compliance",
         "",
-        f"- Forward-looking violations: {quality.forward_looking_violations}",
+        f"- Changed feature cells in sampled prefix: {quality.forward_looking_violations}",
         "",
         "## Conclusion",
         "",
@@ -473,6 +511,8 @@ def save_panel_artifacts(
     Returns:
         Dict with artifact paths and hashes
     """
+    if (output_dir / "composite_daily.parquet").exists():
+        raise FileExistsError("Existing Composite replay. Use a new output directory.")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     artifacts = {}
@@ -542,6 +582,7 @@ def save_panel_artifacts(
         "date_range": [quality.date_min, quality.date_max],
         "artifacts": artifacts,
         "quality_flags": quality.quality_flags,
+        "prefix_probe": panel.attrs.get("prefix_probe"),
     }
     manifest_path = output_dir / "factor_manifest.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding='utf-8')

@@ -32,6 +32,7 @@ async function request(path, options = {}) {
 }
 
 export const api = {
+  lab: () => request('/research/lab'),
   metadata: () => request('/metadata'),
   marketContext: (market, refresh=false) => request(`/market-context?market=${encodeURIComponent(market)}&force_refresh=${refresh}`),
   dataset: (id) => request(`/datasets/${encodeURIComponent(id)}`),

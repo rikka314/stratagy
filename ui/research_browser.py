@@ -78,12 +78,12 @@ ZH_RESEARCH_COPY: dict[str, dict[str, str]] = {
     "cn_a_composite_only": {
         "title": "CN_A Composite-only",
         "question": "在一套冻结比较中，市场原生 CN_A Composite 能否击败 SM/FSM？",
-        "decision": "Composite 通过 CN_A 研究门，但仍是研究用途且只适用于 CN_A。",
-        "scope": """- 市场仅为 CN_A，结论不能外推到 US 或其他市场。\n- 股票池为 `full_cn_a_admission_60` 冻结比较 universe。\n- 因子为 10 个技术因子 + 13 个市场原生因子，均有明确 lineage。\n- Horizon 为 20 个交易日；成本为佣金 3 bps + 滑点 5 bps，使用 source-net returns 且不重复扣费。\n- 在相同市场、fold、horizon 和执行语义下比较 `composite_only`、`sm` 和 `fsm`。\n- 准入要求 Sharpe 优于基线、fold consistency 至少 75%、至少一项风险改善、统一配置和可追溯 manifest。""",
+        "decision": "归档收益由固定半仓完全复现，增益归因已撤回。",
+        "scope": """- 市场仅为 CN_A，结论不能外推到 US 或其他市场。\n- 股票池为 `full_cn_a_admission_60` 冻结比较 universe。\n- 因子为 10 个技术因子 + 13 个市场原生因子，均有明确 lineage。\n- Horizon 为 20 个交易日；成本为佣金 3 bps + 滑点 5 bps，使用 source-net returns 且不重复扣费。\n- 原计划在相同市场、fold、horizon 和执行语义下比较 `composite_only`、`sm` 和 `fsm`。\n- 准入要求 Sharpe 优于基线、fold consistency 至少 75%、至少一项风险改善、统一配置和可追溯 manifest。""",
         "flow": """1. 定义显式 market-factor context，禁止 CN_A 隐式读取 SPY/VIX。\n2. 构建并验证 CN_A factor panel、schema、质量报告、lineage 和哈希。\n3. 只用真实 20 日 forward returns 训练 Composite 权重。\n4. 执行 long-only 仓位映射和 fold 级执行比较。\n5. 使用同一 fold、成本、universe 和收益字段比较 Composite 与 SM/FSM。\n6. 应用预声明准入门，并保留失败的 mock-target 尝试作为警示。""",
         "decisions": """- 市场因子必须是市场原生且 point-in-time；US 产物不能静默替代 CN_A 上下文。\n- 初始随机噪声 target 是无效研究输入，已改为真实 forward returns 后才接受性能结论。\n- Composite 先以 `composite_only` 评估并拥有自己的方向，之后才考虑 advisory。\n- 通过研究门不等于完成生产评审。""",
-        "result": """修正后的运行得到 Composite Sharpe `0.5972`，高于 SM `0.5277`（+13.2%）和 FSM `0.4984`（+19.8%）。平均最大回撤为 -54.81%，优于 SM 的 -74.07% 和 FSM 的 -64.50%；fold consistency 为 76.7%，达到 >=75% 门槛。权重跨 fold 呈现稳定的均值回归模式：RSI 正向，MACD/BB-position 负向。""",
-        "gate": "状态：`passed_research_gate`。结论仅限 CN_A、仅限研究，不是生产或跨市场声明。",
+        "result": """下方图表与指标仅作归档。100,402 条记录均固定半仓，旧版组均夏普 `0.5972` 无法归因于因子模型，三种方法仅 15 个股票窗口配对。独立复跑使用训练期映射，180 个股票窗口中 Composite 组均夏普 0.2962，固定半仓 0.3234。""",
+        "gate": "状态为 `not_admitted`。固定半仓可完全解释原归档表现。",
         "problems": """- 只有一个冻结 CN_A universe 和四 fold 比较。\n- Advisory 不在本次门槛内。\n- 未来生产评审仍需独立数据完整性、UI fallback、延迟/回滚和 shadow mode 审查。""",
     },
     "cn_a_composite_advisory": {

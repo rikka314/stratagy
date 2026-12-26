@@ -10,15 +10,14 @@
 import pandas as pd
 import numpy as np
 import pytest
-from datetime import datetime, timedelta
 
+import core.composite_cn_a as cn_composite
 import ui.single_stock as single_stock_page
 import ui.single_stock_workflow as workflow
 from ui.single_stock_workflow import (
     PipelineRunResult,
     StrategyRequest,
     run_composite_pipeline,
-    build_strategy_context_key,
 )
 
 
@@ -26,15 +25,15 @@ from ui.single_stock_workflow import (
 def sample_stock_data():
     """生成测试用股票数据"""
     dates = pd.date_range(start="2020-01-01", end="2023-12-31", freq="B")
-    np.random.seed(42)
+    rng = np.random.RandomState(42)
 
     data = pd.DataFrame({
         "date": dates,
-        "open": 100 + np.random.randn(len(dates)).cumsum() * 0.5,
-        "high": 101 + np.random.randn(len(dates)).cumsum() * 0.5,
-        "low": 99 + np.random.randn(len(dates)).cumsum() * 0.5,
-        "close": 100 + np.random.randn(len(dates)).cumsum() * 0.5,
-        "volume": np.random.randint(1_000_000, 10_000_000, len(dates)),
+        "open": 100 + rng.randn(len(dates)).cumsum() * 0.5,
+        "high": 101 + rng.randn(len(dates)).cumsum() * 0.5,
+        "low": 99 + rng.randn(len(dates)).cumsum() * 0.5,
+        "close": 100 + rng.randn(len(dates)).cumsum() * 0.5,
+        "volume": rng.randint(1_000_000, 10_000_000, len(dates)),
     })
 
     # 确保 OHLC 逻辑正确
@@ -42,6 +41,70 @@ def sample_stock_data():
     data["low"] = data[["open", "high", "low", "close"]].min(axis=1)
 
     return data
+
+
+@pytest.fixture
+def composite_params():
+    return {
+        "rsi_period": 14, "macd_fast": 12, "macd_slow": 26, "macd_signal": 9,
+        "ema_fast": 20, "ema_slow": 60, "adx_period": 14, "atr_period": 14,
+        "bb_period": 20, "bb_std": 2.0, "indicator_period": 20,
+        "stop_loss_mult": 2.0, "take_profit_mult": 4.0, "strategy_preset": "balanced",
+    }
+
+
+@pytest.mark.parametrize("method", ["linear_clip", "quantile_5bin", "tanh_smooth"])
+def test_cn_composite_uses_train_calibration_and_preserves_prefix(
+    sample_stock_data, composite_params, monkeypatch, method
+):
+    """保持训练分界不动，延长测试期不得改变既有仓位或收益。"""
+    split_idx = 730
+    fitted = []
+    used = []
+    fit = cn_composite.fit_cn_composite_model
+    decide = cn_composite.build_cn_composite_decisions
+
+    def record_fit(factors, labels, **kwargs):
+        assert len(factors) == len(labels) == split_idx - 20
+        assert factors["date"].max() == sample_stock_data["date"].iloc[split_idx - 21]
+        closes = sample_stock_data["close"].iloc[:split_idx].to_numpy()
+        np.testing.assert_allclose(labels, closes[20:] / closes[:-20] - 1)
+        model = fit(factors, labels, **kwargs)
+        fitted.append(model)
+        return model
+
+    def record_decisions(factors, weights, **kwargs):
+        used.append(weights)
+        return decide(factors, weights, **kwargs)
+
+    monkeypatch.setattr(cn_composite, "fit_cn_composite_model", record_fit)
+    monkeypatch.setattr(cn_composite, "build_cn_composite_decisions", record_decisions)
+
+    def replay(rows):
+        result = workflow.run_strategy_pipeline(
+            context_key=f"prefix_{rows}",
+            request=StrategyRequest(family="composite", composite_position_method=method),
+            request_params_snapshot=composite_params,
+            df_raw=sample_stock_data.iloc[:rows].copy(),
+            split_idx=split_idx, symbol="TEST", market="CN_A",
+        )
+        assert result.status == "success", result.error_message
+        assert result.artifact is not None
+        assert used[-1] is fitted[-1]
+        assert result.artifact.pipeline_lineage[-1].metadata["weights"] == fitted[-1].factors
+        return result.artifact
+
+    prefix = replay(900)
+    full = replay(len(sample_stock_data))
+    assert len(fitted) == len(used) == 2
+    assert fitted[0] == fitted[1]
+    assert fitted[0].intercept != 0
+    assert fitted[0].score_bounds != (0.0, 1.0)
+    assert len(fitted[0].quantile_thresholds) == 4
+    positions = prefix.full_signal_df["target_position"]
+    assert positions.iloc[split_idx:].nunique() > 1
+    pd.testing.assert_series_equal(positions, full.full_signal_df["target_position"].iloc[:900])
+    pd.testing.assert_series_equal(prefix.returns_series, full.returns_series.iloc[:900 - split_idx])
 
 
 class TestDataAlignment:
@@ -158,11 +221,12 @@ class TestPositionConstraints:
             market="CN_A",
         )
 
-        if result.artifact:
-            positions = result.artifact.full_signal_df["target_position"]
-
-            assert positions.min() >= 0.0, f"存在负仓位: {positions.min()}"
-            assert positions.max() <= risk_budget + 1e-6, f"仓位超过风险预算: {positions.max()} > {risk_budget}"
+        assert result.status == "success", result.error_message
+        assert result.artifact is not None
+        positions = result.artifact.full_signal_df["target_position"]
+        assert np.isfinite(positions).all()
+        assert positions.min() >= 0.0, f"存在负仓位: {positions.min()}"
+        assert positions.max() <= risk_budget + 1e-6, f"仓位超过风险预算: {positions.max()} > {risk_budget}"
 
     def test_advisory_only_reduces_position(self, sample_stock_data):
         """验证 advisory 只能减仓，不能增仓"""
@@ -211,44 +275,34 @@ class TestPositionConstraints:
             market="CN_A",
         )
 
-        if result_only.artifact and result_advisory.artifact:
-            pos_only = result_only.artifact.full_signal_df["target_position"]
-            pos_advisory = result_advisory.artifact.full_signal_df["target_position"]
-
-            # Advisory 后的仓位应该 <= 原始 composite 仓位
-            diff = pos_advisory - pos_only
-            assert (diff <= 1e-6).all(), f"Advisory 增加了仓位，最大增幅: {diff.max()}"
+        for result in (result_only, result_advisory):
+            assert result.status == "success", result.error_message
+            assert result.artifact is not None
+        pos_only = result_only.artifact.full_signal_df["target_position"]
+        pos_advisory = result_advisory.artifact.full_signal_df["target_position"]
+        diff = pos_advisory - pos_only
+        assert (diff <= 1e-6).all(), f"Advisory 增加了仓位，最大增幅: {diff.max()}"
 
 
 class TestFallbackMechanisms:
     """测试 3: Fallback 机制测试"""
 
-    def test_insufficient_training_samples(self):
-        """CN_A: 测试训练样本不足时的降级"""
-        # 生成只有 30 天的数据（< 50 样本）
-        dates = pd.date_range(start="2023-01-01", end="2023-02-15", freq="B")
-        df = pd.DataFrame({
-            "date": dates,
-            "open": 100 + np.random.randn(len(dates)),
-            "high": 101 + np.random.randn(len(dates)),
-            "low": 99 + np.random.randn(len(dates)),
-            "close": 100 + np.random.randn(len(dates)),
-            "volume": np.random.randint(1_000_000, 10_000_000, len(dates)),
-        })
-
-        split_idx = int(len(df) * 0.7)
+    @pytest.mark.parametrize(
+        "rows,split_idx,missing_close,available",
+        [(33, 23, None, 3), (1000, 69, None, 49), (1000, 70, 69, 49)],
+    )
+    def test_insufficient_training_samples(self, sample_stock_data, composite_params, rows, split_idx, missing_close, available):
+        """即使测试段足够长，也只能计入训练段内已经实现的 20 日标签。"""
+        df = sample_stock_data.iloc[:rows].copy()
+        if missing_close is not None:
+            df.loc[missing_close, "close"] = np.nan
 
         request = StrategyRequest(family="composite", composite_policy="composite_only")
 
         result = run_composite_pipeline(
             context_key="test_ctx",
             request=request,
-            params_snapshot={
-                "rsi_period": 14, "macd_fast": 12, "macd_slow": 26, "macd_signal": 9,
-                "ema_fast": 20, "ema_slow": 60, "adx_period": 14, "atr_period": 14,
-                "bb_period": 20, "bb_std": 2.0, "indicator_period": 20,
-                "stop_loss_mult": 2.0, "take_profit_mult": 4.0, "strategy_preset": "balanced",
-            },
+            params_snapshot=composite_params,
             df_raw=df,
             split_idx=split_idx,
             symbol="TEST",
@@ -257,13 +311,31 @@ class TestFallbackMechanisms:
 
         # 应该失败并返回明确错误
         assert result.status == "failed", "应该因样本不足而失败"
-        assert "训练样本不足" in result.error_message, f"错误消息不明确: {result.error_message}"
+        assert result.artifact is None
+        assert result.error_message == f"训练样本不足（需要 >= 50，实际 {available}）"
+
+    def test_minimum_training_samples(self, sample_stock_data, composite_params):
+        """70 行训练数据恰有 50 个标签，非零起始索引不应改变对齐。"""
+        df = sample_stock_data.iloc[5:].copy()
+        result = run_composite_pipeline(
+            context_key="test_minimum_train",
+            request=StrategyRequest(family="composite"),
+            params_snapshot=composite_params,
+            df_raw=df,
+            split_idx=70,
+            symbol="TEST",
+            market="A",
+        )
+        assert result.status == "success", result.error_message
+        assert result.artifact is not None
+        assert len(result.artifact.train_sim_df) == 70
+        assert result.artifact.test_sim_df["date"].iloc[0] == df["date"].iloc[70]
 
 
 class TestBacktestConsistency:
     """测试 4: 回测一致性验证"""
 
-    def test_equity_curve_monotonic_with_positive_returns(self, sample_stock_data):
+    def test_equity_curve_monotonic_with_positive_returns(self, sample_stock_data, composite_params):
         """验证正收益时净值曲线单调递增"""
         df = sample_stock_data.copy()
         split_idx = int(len(df) * 0.7)
@@ -273,33 +345,32 @@ class TestBacktestConsistency:
         result = run_composite_pipeline(
             context_key="test_ctx",
             request=request,
-            params_snapshot={
-                "rsi_period": 14, "macd_fast": 12, "macd_slow": 26, "macd_signal": 9,
-                "ema_fast": 20, "ema_slow": 60, "adx_period": 14, "atr_period": 14,
-                "bb_period": 20, "bb_std": 2.0, "indicator_period": 20,
-                "stop_loss_mult": 2.0, "take_profit_mult": 4.0, "strategy_preset": "balanced",
-            },
+            params_snapshot=composite_params,
             df_raw=df,
             split_idx=split_idx,
             symbol="TEST",
             market="CN_A",
         )
 
-        if result.artifact:
-            test_sim = result.artifact.test_sim_df
+        assert result.status == "success", result.error_message
+        assert result.artifact is not None
+        test_sim = result.artifact.test_sim_df
+        assert {"strategy_equity", "strategy_return"} <= set(test_sim.columns)
+        equity = test_sim["strategy_equity"]
+        returns = test_sim["strategy_return"]
+        assert np.isfinite(returns).all()
+        assert equity.iloc[0] == pytest.approx(1.0)
+        np.testing.assert_allclose(equity, (1 + returns).cumprod(), rtol=1e-12)
+        positive = returns > 0
+        assert positive.any()
+        assert (equity.diff()[positive] > 0).all()
+        dates = pd.Index(df["date"].iloc[split_idx:])
+        assert result.artifact.equity_series.index.equals(dates)
+        assert result.artifact.returns_series.index.equals(dates)
+        np.testing.assert_array_equal(result.artifact.equity_series, equity)
+        np.testing.assert_array_equal(result.artifact.returns_series, returns)
 
-            # 检查必需列存在
-            assert "equity" in test_sim.columns, "缺少 equity 列"
-            assert "returns" in test_sim.columns, "缺少 returns 列"
-
-            # 检查净值初始值
-            assert test_sim["equity"].iloc[0] > 0, "初始净值应该 > 0"
-
-            # 检查收益率合理性
-            returns = test_sim["returns"]
-            assert returns.notna().all() or returns.isna().sum() <= 1, "收益率存在过多 NaN"
-
-    def test_evaluation_metrics_present(self, sample_stock_data):
+    def test_evaluation_metrics_present(self, sample_stock_data, composite_params):
         """验证评估指标完整性"""
         df = sample_stock_data.copy()
         split_idx = int(len(df) * 0.7)
@@ -309,26 +380,35 @@ class TestBacktestConsistency:
         result = run_composite_pipeline(
             context_key="test_ctx",
             request=request,
-            params_snapshot={
-                "rsi_period": 14, "macd_fast": 12, "macd_slow": 26, "macd_signal": 9,
-                "ema_fast": 20, "ema_slow": 60, "adx_period": 14, "atr_period": 14,
-                "bb_period": 20, "bb_std": 2.0, "indicator_period": 20,
-                "stop_loss_mult": 2.0, "take_profit_mult": 4.0, "strategy_preset": "balanced",
-            },
+            params_snapshot=composite_params,
             df_raw=df,
             split_idx=split_idx,
             symbol="TEST",
             market="CN_A",
         )
 
-        if result.artifact:
-            eval_result = result.artifact.eval
-
-            # 检查关键指标存在
-            required_metrics = ["cumret", "sharpe", "maxdd", "volatility"]
-            for metric in required_metrics:
-                assert metric in eval_result, f"缺少评估指标: {metric}"
-                assert eval_result[metric] is not None, f"指标 {metric} 为 None"
+        assert result.status == "success", result.error_message
+        assert result.artifact is not None
+        eval_result = result.artifact.eval
+        assert eval_result["label"] == "Composite"
+        # 统一评估接口使用日波动率计算夏普比率，按测试期序列独立核对。
+        for column, prefix in (("strategy_equity", ""), ("buy_hold_equity", "bench_")):
+            equity = result.artifact.test_sim_df[column]
+            daily = equity.pct_change().fillna(0.0)
+            volatility = daily.std(ddof=1)
+            assert np.isfinite(volatility) and volatility > 0
+            growth = equity.iloc[-1] / equity.iloc[0]
+            expected = {
+                "cumret": growth - 1,
+                "annret": growth ** (252 / len(equity)) - 1,
+                "sharpe": np.sqrt(252) * daily.mean() / volatility,
+                "maxdd": (equity / equity.cummax() - 1).min(),
+            }
+            for key, value in expected.items():
+                metric = prefix + key
+                assert np.isfinite(eval_result[metric])
+                assert eval_result[metric] == pytest.approx(value)
+        assert eval_result["excess_return"] == pytest.approx(eval_result["cumret"] - eval_result["bench_cumret"])
 
 
 class TestIsolationAndCompatibility:

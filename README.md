@@ -1,4 +1,63 @@
+# YINCE · Financial ML Research Lab
+
+**Can a model beat a simple exposure control when data, timing and costs are held fixed?**
+
+[Live research lab](https://www.gfm156.com/strategy/research-lab?lang=en) · [60-second walkthrough](docs/YINCE-demo.mp4) · [Offline trial](docs/yince-trial.md) · [Audit case](docs/yince-audit.md) · [Matched inference](docs/yince-robustness.md) · [Research agents](docs/yince-agent.md) · [CI protocol](docs/yince-ci.md) · [中文说明](#量化交易策略分析平台)
+
+![Interactive strategy validation and cost-adjusted curves](docs/yince-lab.png)
+
+### The failure that motivated this project
+
+A model produced 99,990 distinct scores across 100,402 decisions. All positions were 50%. A fixed half-weight control reproduced the entire archived daily return series with zero error. The original attribution was withdrawn. A separate full-window scaling bug revised 41,391 of 50,188 earlier decisions when later observations were appended. With the same scores and fixed bounds, the count fell to zero.
+
+### Reproduce the small experiment
+
+Use Python 3.11 or 3.13 from the project root. With NumPy, pandas and scikit-learn installed, these commands need no network, model weights or market credentials.
+
+```bash
+python -m yince benchmark --preset quick
+python -m yince verify model-test/outputs/yince/quick/summary.json
+```
+
+This generates three deterministic simulated price paths, runs five controls over three windows, checks execution and prefix stability, evaluates 50 seeded faults and 13 clean fixtures, and prints the path to a standalone report. [Custom Python strategies](docs/yince-benchmark.md) · [Continuous integration](docs/yince-ci.md)
+
+```mermaid
+flowchart LR
+  A[Versioned bars] --> B[Time splits and train-only fitting]
+  B --> C[Next-open simulator]
+  C --> D[Paired returns]
+  D --> E[Statistical checks]
+  B --> F[Prefix probes]
+  C --> G[Independent replay]
+  F --> H[Research evidence]
+  E --> H
+  G --> H
+  H --> I[FastAPI and React]
+  H --> J[Offline reports]
+  K[Bounded agent trials] --> B
+  L[Scheduled paper ledger] --> I
+```
+
+### Results and scope
+
+| Study | Evaluation | Finding |
+|---|---|---|
+| [Historical benchmark](docs/yince-benchmark.md) | 12 strategies on 54 US and 60 China A stocks, 504 sessions per market | Reconstructed 689,472 model-day returns with absolute error below 5.1 × 10⁻¹² |
+| [Exposure controls](docs/yince-robustness.md) | 10 candidates × 3 controls × 2 markets | 19/60 nominal two-sided comparisons at 5%, 0/60 after Holm correction |
+| [Corrected China A replay](docs/yince-audit.md) | 180 matched symbol-windows | Composite mean Sharpe 0.2962 vs 0.3234 for fixed half |
+| [Frozen-policy replay](docs/yince-forward.md) | 109 stocks × 4 policies on subsequent prices | All eight market-policy groups had negative median single-stock net returns |
+| [Local Qwen3 1.7B](docs/yince-agent.md) | 14 tasks, 4 conditions, one repeat | 9/14 single, 6/14 dual, 10/14 single with tools, 7/14 dual with tools |
+| [Bounded research loop](docs/yince-researcher.md) | 3 validation trials, one sealed historical holdout | Insufficient evidence in 3 of 4 test windows |
+
+Research only. The frozen stock pool and adjusted history carry selection and revision risks. One US price jump is flagged. The average stock-return diagnostic omits portfolio rebalancing costs and exchange-specific fill restrictions. Archive replays require the original local snapshots. The [paper ledger](docs/yince-forward.md) records only newly observed decisions.
+
+### Run the interface
+
+Use `run.bat` or `./run.sh` and visit [the validation lab](http://127.0.0.1:8501/strategy/research-lab?lang=en). The read-only lab displays available local results. A fresh checkout can start with the quick experiment. No production service or broker account is needed.
+
 # 量化交易策略分析平台
+
+新增[线上验证实验室](https://www.gfm156.com/strategy/research-lab?lang=zh)整合双市场比较、归档复核、模拟前向和研究 Agent。旧版 A 股 Composite 的因子增益结论已撤回，历史文件仅保留作复核。详见[独立修正实验](docs/yince-audit.md)。
 
 这是一个使用 React/Vite 前端与 FastAPI Python 后端的模块化量化策略分析应用，用于完成美股 / A 股数据加载、指标与因子计算、策略信号生成、参数搜索、回测评估、单股工作流、多股组合分析、离线研究结果查看和 HTML 报告导出。策略计算继续复用 `core/` 与 Python workflow，原 Streamlit 页面保留为兼容入口。
 
@@ -96,6 +155,7 @@ npm --prefix frontend run build
 | 首页 | `/strategy` | 项目入口与导航，进入单股或多股分析 |
 | 单股分析 | `/strategy/stock-analysis` | 选择或上传单只股票，生成策略、回测、图表和 HTML 报告 |
 | 多股分析 | `/strategy/stocks-analysis` | 组织股票池，做横向比较、组合模拟和多股报告 |
+| 验证实验室 | `/strategy/research-lab` | 收益与风险匹配、审计、模拟前向和研究 Agent 对照 |
 | 模型评估 | `/strategy/model-evaluation` | 浏览研究目录与可用的离线研究证据，缺失输出明确标记 |
 | 最终报告 | `/strategy/final-report` | 在应用内阅读中英文最终报告 |
 

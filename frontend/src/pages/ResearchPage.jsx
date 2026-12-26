@@ -154,6 +154,7 @@ export function ResearchPage() {
   }
 
   return <main id="main" className="page reader-page research-reader">
+    <a className="lab-link" href={`/strategy/research-lab?lang=${language}`}>{zh ? '打开验证实验室 · 双市场基准与模拟前向记录 →' : 'Open the lab · Benchmarks and forward testing →'}</a>
     <header className="reader-title"><p>{zh ? '研究证据' : 'Research evidence'}</p><h1>{zh ? '从基线到 Composite：完整研究报告' : 'From baseline to Composite: the complete research report'}</h1></header>
     <label className="reader-search"><span>{zh ? '搜索研究：实验名、结论、gate、文件路径或指标' : 'Search research: title, conclusion, gate, path or metric'}</span><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={zh ? '例如：Composite、Transformer、drawdown、pending' : 'e.g. Composite, Transformer, drawdown, pending'} /></label>
     {catalog.status === 'loading' && <Status state="loading">{zh ? '正在读取研究目录' : 'Loading research catalog'}</Status>}

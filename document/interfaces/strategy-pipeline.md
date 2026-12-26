@@ -282,6 +282,12 @@ context-local execution config 传递给所有嵌套回测；这不会改变交�
 
 Dean's Award 正式研究配置采用市场内独立推荐：US 与 CN_A 分别从本市场已验证候选中选择；只有单独的 shared benchmark 才限制为共同候选。标准 full tier 为每市场 60 只，经 deterministic hybrid catalog sampling、趋势/波动分桶与流动性排序选取；每个 run 要求行情至少覆盖到 `minimum_data_end_date`（当前为 2026-07-31），旧 sample/cache 会触发重拉，随后将入选 CSV 冻结到 `data_snapshot/` 并在 manifest 记录逐文件及聚合 SHA-256。120 只配置是参数冻结后的确认层。
 
+## YINCE 研究验证和 A 股 Composite
+
+- `core/composite_cn_a.py` 的 `fit_cn_composite_model()` 负责训练期校准。返回值包含原始特征空间的斜率、截距、分数区间及四个分位点。旧 `fit_cn_composite_weights()` 只返回斜率。追加行情时不得用新的最大最小值重算历史仓位。
+- `core.fa_filter.fit_fa()` 接受仅关键字参数 `tol`，默认值 0.01。研究基准单独指定收敛条件。
+- `python -m yince legacy` 与三个旧 CN_A 命令共用配对复核，新的摘要和指标表写入 `model-test/outputs/yince/legacy/`。合成缺陷与正常对照由 `python -m yince audit` 单独生成。[配置和历史证据](../../docs/yince-audit.md)及[独立基准和 SDK](../../docs/yince-benchmark.md)说明输入、输出与适用范围。
+
 ## ModelResult 边界
 
 `core/baselines.py` 和评估层对外统一使用 `ModelResult`：

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 
-const routeOrder = ['/', '/stock-analysis', '/stocks-analysis', '/final-report', '/model-evaluation', '/experiment-monitor']
+const routeOrder = ['/', '/stock-analysis', '/stocks-analysis', '/final-report', '/model-evaluation', '/research-lab', '/experiment-monitor']
 
 export function RouteSlide({ children }) {
   const location = useLocation()

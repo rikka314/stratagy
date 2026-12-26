@@ -49,3 +49,4 @@
 @keyframes route-slide-out{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(calc(var(--slide-direction) * -48px))}}
 @keyframes route-slide-in{from{opacity:0;transform:translateX(calc(var(--slide-direction) * 64px))}to{opacity:1;transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.route-slide[data-phase]{animation:none}.header-dock .site-header{transition:none}}
+.lab-link{display:block;font-size:14px!important;color:var(--danger)!important;line-height:1.6;padding:12px 0;border-bottom:1px solid var(--line)}

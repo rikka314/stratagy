@@ -327,13 +327,16 @@ def test_benchmark_returns_no_forward_looking(sample_benchmark):
             assert abs(actual - expected) < 1e-6
 
 
-def test_market_beta_valid_range(sample_stock, sample_benchmark):
-    """Test that market beta is in a reasonable range."""
-    result = compute_market_beta(sample_stock, sample_benchmark, lookback=20)
-
-    valid_betas = result["market_beta_20d"].dropna()
-    # Beta should typically be between -3 and 3 for most stocks
-    assert (valid_betas.abs() < 10).all(), "Beta values are unreasonably large"
+@pytest.mark.parametrize("slope", [-1.5, 0., 1., 12.])
+def test_market_beta_matches_known_slope(slope):
+    """Check every window, including leverage above ten. Beta has no finite cap."""
+    dates = pd.date_range("2023-01-01", periods=100)
+    market = np.random.default_rng(17).normal(0, 0.002, len(dates))
+    bench = pd.DataFrame({"date": dates, "close": 3000 * np.cumprod(1 + market)})
+    stock = pd.DataFrame({"date": dates, "close": 50 * np.cumprod(1.0002 + slope * market)})
+    beta = compute_market_beta(stock, bench, lookback=20)["market_beta_20d"]
+    assert beta.iloc[:19].isna().all()
+    np.testing.assert_allclose(beta.iloc[19:], slope, atol=1e-9, rtol=0)
 
 
 def test_relative_strength_symmetry(sample_benchmark):

@@ -1,10 +1,18 @@
 # AI 快速上下文（薄路由版）
 
-> 最近更新：2026-09-15（JavaScript 前端与 Python API 已远端发布，公网接口验收通过）
+> 最近更新：2026-12-27（YINCE 验证实验室及公开快照发布流程）
 > 用途：项目级路由文档。先读本文件，再按任务跳到对应 skill 和接口文档。
 > 约定：详细接口统一维护在 `document/interfaces/`，本文件只保存 durable project facts。
 
-## 最新进展 (Phase 2.5 完成 - 重大突破)
+## YINCE 研究验证（2026-12-27）
+
+- 入口 `python -m yince benchmark --preset quick`（离线合成数据）或 `--preset full`（完整冻结快照和研究依赖），`python -m yince verify <summary.json>`。SDK 为 `Experiment` 与 `AuditSuite`。研究结果进入 `model-test/outputs/yince/`，只读 API `/strategy/api/research/lab` 和 React 路由 `/strategy/research-lab`，不改在线默认策略。见 `docs/yince-benchmark.md`、`docs/yince-robustness.md`。
+- `legacy` 复核旧 A 股归档，`audit` 跑合成缺陷对照。旧版 Composite 增益归因已撤回。双市场 12 策略独立基准纳入 54 US、60 CN_A，60 个比较经 Holm 校正后未发现显著优势。旧实验日志仅作历史记录。
+- 公开入口 [YINCE 实验室](https://www.gfm156.com/strategy/research-lab?lang=zh) 使用带时间戳的脱敏快照。生产服务读取 `model-test/outputs/yince/published.json`，通过 `python -m api.lab` 在本地生成 `output/yince-published.json`。只发布已审核的文件，保留旧研究目录及模型文件时间戳，见 `document/interfaces/deploy-runtime.md`。
+- `forward` 分开管理事后回放和只追加模拟账本。本机已注册 YINCE-Paper-Forward 任务，使用当前登录用户的虚拟环境。修改冻结脚本或成本前先查看 `docs/yince-forward.md`，生产站点未部署调度。
+- `python -m yince agent` 与 `python -m yince.researcher` 分别管理本地四条件评测和受限研究循环。见 `docs/yince-agent.md`、`docs/yince-researcher.md`。离线试用包构建使用 `node frontend/build-trial.mjs`，见 `docs/yince-trial.md`。持续集成配置见 `docs/yince-ci.md`。
+
+## 历史研究阶段（不代表当前准入）
 
 **因子系统优化 Phase 1 - 因子分层与筛选** ✅ 已完成
 - ✅ 实现宏观因子模块 (`core/macro_factors.py`)：VIX、相对强度、beta、市场广度
@@ -72,7 +80,7 @@
 - **本地一键启动**：Windows 使用 `run.bat`，macOS / Linux 使用 `./run.sh`；自动创建 `.venv`、按指纹安装 Python/npm 依赖、构建前端并启动 Uvicorn（默认 8501）。`--setup-only` 只安装与构建；`--legacy-streamlit` 显式回退旧页面。详见 `document/JS_FRONTEND_RUNTIME.md`。
 - **新运行边界**：`frontend/src/` 负责交互与图表；`api/` 暴露 `/strategy/api` 并服务 `frontend/dist/`。单股后台任务、数据集和组合结果按不可猜测 ID 保存于服务端，默认 24 小时；浏览器仅持久化轻量状态和结果 ID，刷新恢复不自动重算。
 - **迁移边界**：2026-09-13 用户明确纠正：JavaScript 迁移必须保留原 Streamlit 布局、内容、操作顺序和默认视图；gfm156.com 只参考字体与配色。不可借换框架删除图表/内容或重写为宣传页。原 `ui/` 和下文页面结构仍是对照源。
-- 公开路径：`/strategy`、`/strategy/stock-analysis`、`/strategy/stocks-analysis`、`/strategy/model-evaluation`
+- 公开路径：`/strategy`、`/strategy/stock-analysis`、`/strategy/stocks-analysis`、`/strategy/model-evaluation`、`/strategy/research-lab`
 - 本地控制路径：`/strategy/experiment-monitor`；新 API 仅在显式设置 `STRATAGY_RESEARCH_CONTROL=1` 时允许实验控制，默认关闭。
 - 兼容入口 Streamlit 配置：`server.baseUrlPath = "strategy"`
 - 服务器 SSH 别名：`stratagy`
@@ -187,13 +195,9 @@
 - **CN_A Factor Composite Phase 1（2026-08-22）**：新增 `core/market_factor_context.py` 的 `MarketFactorContext` 与显式 benchmark/context builder；`core/macro_factors.py`、`core/factor_pipeline.py` 支持 market-aware 调用。US 两参数 legacy path 和历史 `MacroFactors.compute(date, stock_data, stock_symbol=None)`、`compute_batch_panel(stock_data, dates)` 均保持可用；CN_A 必须显式提供 context 或 benchmark/universe frame，禁止隐式读取 SPY/VIX，CN_A 输出使用 `market_*` / `rel_strength_market` 命名且不暴露 US-only 中间列。新增 explicit-benchmark breadth、US artifact isolation、universe validation 和 unavailable-breadth 覆盖，聚焦测试 32 项通过；仍为 research-only，Phase 2 才构建并验证 CN_A market factors。
 - **CN_A Factor Composite Phase 2（2026-08-23）**：✅ 已完成。`core/cn_a_market_factors.py` 实现 CN_A 市场原生因子：benchmark returns/volatility、market volatility level 与 regime（low/medium/high）、relative strength、market beta、breadth（基于 frozen universe）、CN_A tradability status（停牌、涨停、跌停检测）。22 项单元测试全部通过（`tests/test_cn_a_market_factors.py`），验证数据隔离（不读取 SPY/VIX）、命名规范（market_* 而非 vix_*）、PIT 合规（无未来数据泄漏）。Benchmark 使用 frozen universe equal-weight fallback（000300 当前 unavailable）。所有因子输出字段明确来源，sector 当前标记 unavailable。Phase 2 未触发停止门，准入 Phase 3。记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase2.md`。
 - **CN_A Factor Composite Phase 3（2026-08-23）**：✅ 已完成。`model-test/model_test/cn_a_factor_panel.py` 实现 CN_A factor panel 构建：包含 10 个技术因子和 13 个市场因子的完整元数据注册表、panel 构建、质量验证和产物保存；`model-test/configs/composite_cn_a.json` 是配置入口，`model-test/build_cn_a_factor_panel.py` 是 CLI 工具。15 项测试全部通过（`tests/test_cn_a_factor_panel.py`）。Panel 输出包括 factor panel parquet、manifest、quality report、factor schema 与 source lineage，并以 SHA-256 保持可追溯。实际运行生成 267,162 rows，技术因子平均缺失 1.94%，市场因子平均缺失 0.19%。记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase3.md`。
-- **CN_A Factor Composite Phase 4（2026-08-23）**：✅ **已完成并成功通过当前 research gate**。初始随机噪声目标是无效研究输入，随后改为真实 20-day forward returns。`core/composite_cn_a.py` 提供不可变 weights/decision、long-only 映射与 Ridge/Lasso/ElasticNet 拟合 API；但冻结 runner 明确只选择 10 个技术因子并使用 Ridge（`alpha=1.0`），`composite_weights_by_fold.json` 也仅含这 10 个权重。因此 **0.5972 Sharpe 不能归因于 panel 中另外 13 个 market-native 因子**。冻结 pooled 结果为 Composite 0.5972、SM 0.5277、FSM 0.4984，平均最大回撤 -54.81% / -74.07% / -64.50%，共 60 个 Composite symbol-fold 结果（3 folds × 20 symbols）。当前权重 artifact 中 RSI 为正、MACD 三折均为正、BB position 符号不稳定，不能据此写成稳定均值回归模式。记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase4_fixed.md`。当前只能给出 CN_A pooled research 排名，不能写成 production 推荐。
+- **CN_A Composite Phase 4/6（2026-12-27 复核）**：旧版 100,402 个仓位均为 50%，固定半仓逐日复现，0.5972 不能归因于模型。三组原有方法仅重叠 15 个股票窗口。旧批量缩放历史决策变化 41,391/50,188，固定边界重映射 0/50,188。独立训练校准后 60 只 × 3 折完全配对，组均 Sharpe 0.2962，低于固定半仓 0.3234。状态 not_admitted，见 `docs/yince-audit.md`。
 
 **CN_A Factor Composite Phase 5（2026-08-23）**：✅ **框架完成，待实际运行**。`core/composite_advisory_cn_a.py` 实现不可变 advisory decision、long-only 语义、4 种 advisory 规则和显式 fallback；`model-test/run_cn_a_composite_advisory.py` 实现 7 种 policy 的 ablation runner 与 gate 检查。29 项单元测试全部通过（`tests/test_composite_advisory_cn_a.py`）。**关键设计**：Composite 拥有方向，advisory 只维持或减少；advisory 行缺少/无效 base input 时显式回退现金；CN_A 主 Composite 的市场 context 缺失则 fail-closed / unavailable；不跨市场共享权重。**Phase 5 状态**：`phase5_framework_complete`，实际运行级 gate 仍需真实数据验证。记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase5.md`。
-
-**CN_A Factor Composite Phase 6（2026-08-23）**：✅ **按当前 pooled runner 通过 research gate**。比较产物含 3 个模型、4 个配置 fold ID、100 个汇总源行。Composite Sharpe 0.5972，高于 SM 0.5277（+13.2%）和 FSM 0.4984（+19.8%）；平均最大回撤为 -54.81% / -74.07% / -64.50%，Composite 的 Sharpe≥0.3 symbol-fold 一致性为 76.7%（46/60）。实际覆盖不完全配对：Composite 为 60 行、覆盖 fold_01–fold_03；SM 与 FSM 各 20 行、覆盖 fold_00–fold_03，因此这是 pooled directional comparison。Phase 6 源表只含 return、Sharpe、最大回撤、win rate、n_days 与标识列；`turnover_mean=0` 是缺少 `avg_turnover` 时的默认值，不能作为零换手证据，且本表不单独验证成本敏感性或 fallback。记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase6.md`。结果为 research-only，不能外推 US；advisory 尚未实际运行。
-
-**Composite Stability Phase 5 路线图（2026-08-23 更新）**：Phase 0-6 ✅ 已完成；Phase 6 pooled comparison 显示 **Composite 在当前 CN_A 汇总证据中排名第一**（Sharpe 0.5972，symbol-fold consistency 46/60），可进入独立的 Phase 7 production review。关键发现是：真实 forward returns 下的 10 技术因子 Ridge Composite 在当前 pooled 样本中排名领先；13 个 market-native panel 因子尚未进入该冻结 fit，不能把优势归因于它们。由于 Composite 与 SM/FSM 覆盖并不完全配对，这也不是跨 universe 或 production 优越性证明。路线图见 `research/03_composite_only_cn_a/plans/composite_stability_phase5_completion_report.md`，Phase 4 修复记录见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase4_fixed.md`，Phase 6 比较见 `research/03_composite_only_cn_a/plans/cn_a_factor_composite_phase6.md`。
 
 ## 默认阅读路线
 
