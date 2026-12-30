@@ -1,16 +1,18 @@
-# YINCE · Financial ML Research Lab
+![YINCE · Financial ML Research Lab](.github/readme/banner.svg)
 
-**Can a model beat a simple exposure control when data, timing and costs are held fixed?**
+**Can a model beat a simple exposure control when data, timing and costs are held fixed?** In a benchmark covering 54 US and 60 China A stocks, none of the 60 comparisons reached statistical significance after Holm correction.
 
-[Live research lab](https://www.gfm156.com/strategy/research-lab?lang=en) · [60-second walkthrough](docs/YINCE-demo.mp4) · [Offline trial](docs/yince-trial.md) · [Audit case](docs/yince-audit.md) · [Matched inference](docs/yince-robustness.md) · [Research agents](docs/yince-agent.md) · [CI protocol](docs/yince-ci.md) · [中文说明](#量化交易策略分析平台)
+[Open the lab](https://www.gfm156.com/strategy/research-lab?lang=en) · [Watch the 60-second demo](docs/YINCE-demo.mp4) · [Try it offline](docs/yince-trial.md) · [Results and scope](#results-and-scope) · [中文说明](#量化交易策略分析平台)
 
-![Interactive strategy validation and cost-adjusted curves](docs/yince-lab.png)
+[![Interactive strategy validation and cost-adjusted curves](docs/yince-lab.png)](https://www.gfm156.com/strategy/research-lab?lang=en)
 
-### The failure that motivated this project
+## The failure that motivated this project
 
 A model produced 99,990 distinct scores across 100,402 decisions. All positions were 50%. A fixed half-weight control reproduced the entire archived daily return series with zero error. The original attribution was withdrawn. A separate full-window scaling bug revised 41,391 of 50,188 earlier decisions when later observations were appended. With the same scores and fixed bounds, the count fell to zero.
 
-### Reproduce the small experiment
+[Read the audit](docs/yince-audit.md) · [Check the matched comparisons](docs/yince-robustness.md) · [Explore the research agents](docs/yince-agent.md)
+
+## Reproduce the small experiment
 
 Use Python 3.11 or 3.13 from the project root. With NumPy, pandas and scikit-learn installed, these commands need no network, model weights or market credentials.
 
@@ -38,7 +40,7 @@ flowchart LR
   L[Scheduled paper ledger] --> I
 ```
 
-### Results and scope
+## Results and scope
 
 | Study | Evaluation | Finding |
 |---|---|---|
@@ -51,13 +53,15 @@ flowchart LR
 
 Research only. The frozen stock pool and adjusted history carry selection and revision risks. One US price jump is flagged. The average stock-return diagnostic omits portfolio rebalancing costs and exchange-specific fill restrictions. Archive replays require the original local snapshots. The [paper ledger](docs/yince-forward.md) records only newly observed decisions.
 
-### Run the interface
+## Run the interface
 
 Use `run.bat` or `./run.sh` and visit [the validation lab](http://127.0.0.1:8501/strategy/research-lab?lang=en). The read-only lab displays available local results. A fresh checkout can start with the quick experiment. No production service or broker account is needed.
 
 # 量化交易策略分析平台
 
-新增[线上验证实验室](https://www.gfm156.com/strategy/research-lab?lang=zh)整合双市场比较、归档复核、模拟前向和研究 Agent。旧版 A 股 Composite 的因子增益结论已撤回，历史文件仅保留作复核。详见[独立修正实验](docs/yince-audit.md)。
+[线上验证实验室](https://www.gfm156.com/strategy/research-lab?lang=zh) · [快速启动](#快速启动) · [页面入口](#页面入口) · [已知限制](#已知限制)
+
+验证实验室展示双市场比较、归档复核、模拟前向和研究 Agent。对 54 只美股和 60 只 A 股的基准测试中，60 项比较经 Holm 校正后均未达到统计显著性。旧版 A 股 Composite 的因子增益结论已撤回，历史文件仅保留作复核。详见[独立修正实验](docs/yince-audit.md)。
 
 这是一个使用 React/Vite 前端与 FastAPI Python 后端的模块化量化策略分析应用，用于完成美股 / A 股数据加载、指标与因子计算、策略信号生成、参数搜索、回测评估、单股工作流、多股组合分析、离线研究结果查看和 HTML 报告导出。策略计算继续复用 `core/` 与 Python workflow，原 Streamlit 页面保留为兼容入口。
 

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-labelledby="title description">
+  <title id="title">YINCE · Financial ML Research Lab</title>
+  <desc id="description">An equal-arm balance represents the comparison of a strategy with a matched exposure control.</desc>
+  <defs>
+    <linearGradient id="graphite" x2="1" y2=".2"><stop stop-color="#18191b"/><stop offset=".65" stop-color="#292a29"/><stop offset="1" stop-color="#393328"/></linearGradient>
+    <linearGradient id="gilt"><stop stop-color="#cb9242"/><stop offset=".48" stop-color="#ffedb7"/><stop offset="1" stop-color="#f9bc5d"/></linearGradient>
+    <pattern id="dots" width="45" height="45" patternUnits="userSpaceOnUse"><circle cx="16" cy="25" r="1.2" fill="#f6cf92"/></pattern>
+    <radialGradient id="wash" cx=".65" cy=".3"><stop stop-color="#e3af54" stop-opacity=".24"/><stop offset="1" stop-color="#e3af54" stop-opacity="0"/></radialGradient>
+    <style>@media (prefers-reduced-motion:reduce){.glow{display:none}}</style>
+  </defs>
+  <rect width="1280" height="380" rx="20" fill="url(#graphite)"/>
+  <rect width="1280" height="380" rx="20" fill="url(#dots)" opacity=".18"/>
+  <rect class="glow" width="1280" height="380" rx="20" fill="url(#wash)"><animate attributeName="opacity" values=".2;.8;.2" dur="13s" repeatCount="indefinite"/></rect>
+  <g fill="none" stroke="#f2ca84" stroke-width="1.5" opacity=".2">
+    <path d="M665 304Q765-101 985 56T1280 90M679 334Q782-70 982 74T1280 130M699 368Q799-38 986 93T1280 167"/>
+    <path d="M780 380C898 270 1064 402 1224 262L1280 217M839 380C953 302 1088 421 1243 278L1280 248"/>
+  </g>
+  <!-- An equal-arm balance depicts a matched comparison, without implying a winning strategy. -->
+  <g transform="translate(967 192)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M0-119V119M-94 119H94" stroke="#f6d897" stroke-width="9"/>
+    <path d="M-51 119L0 82 51 119Z" fill="#f6d897"/>
+    <path d="M-164-78Q-75-73 0-95 75-73 164-78" stroke="url(#gilt)" fill="none" stroke-width="9"/>
+    <g fill="none" stroke="#f1d6a4" stroke-width="4">
+      <path d="M-239 36L-164-78-89 36M89 36L164-78 239 36"/>
+    </g>
+    <path d="M-245 36H-83Q-103 82-164 82T-245 36Z" fill="url(#gilt)"/>
+    <path d="M83 36H245Q225 82 164 82T83 36Z" fill="url(#gilt)"/>
+    <path d="M-207 12L-182-6-156 7-127-14M124 1H204" stroke="#9cdecb" stroke-width="7" fill="none"/>
+    <circle cx="0" cy="-95" r="19" fill="#393126" stroke="#ffdc90" stroke-width="6"/>
+    <circle cx="0" cy="-95" r="7" fill="#f7dca1"/>
+    <circle class="glow" cx="0" cy="-95" r="32" fill="none" stroke="#ffe7b1" stroke-width="2"><animate attributeName="r" values="24;46" dur="5s" repeatCount="indefinite"/><animate attributeName="opacity" values=".82;0" dur="5s" repeatCount="indefinite"/></circle>
+  </g>
+  <text x="74" y="187" font-size="132" font-family="Georgia,Times New Roman,serif" letter-spacing="9" fill="#fff4d6">YINCE</text>
+  <text x="81" y="264" font-size="39" font-family="Arial,Helvetica,sans-serif" letter-spacing="1.8" fill="#edd3a3">Financial ML Research Lab</text>
+  <path d="M82 72H200" stroke="#dab265" stroke-width="4"/>
+  <circle class="glow" cx="201" cy="72" r="4" fill="#ffecb6"><animate attributeName="cx" values="82;201;82" dur="7.5s" repeatCount="indefinite"/></circle>
+</svg>
